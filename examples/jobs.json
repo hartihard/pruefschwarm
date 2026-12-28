@@ -1,0 +1,5 @@
+[
+  {"check": "syntax", "target": "prices.py"},
+  {"check": "file_hash", "target": "prices.py", "params": {"sha256": "0000"}},
+  {"check": "port", "target": "127.0.0.1:9", "timeout": 2}
+]

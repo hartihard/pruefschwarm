@@ -1,0 +1,5 @@
+2026-01-10 09:00:01 INFO shop started
+2026-01-10 09:02:11 ERROR payment 4711 failed for anna@example.org, token=demo-not-a-real-token
+2026-01-10 09:05:42 ERROR payment 4712 failed for ben@example.org, token=demo-also-not-real
+2026-01-10 09:06:00 WARNING disk almost full
+2026-01-10 09:07:13 ERROR upstream answered with status 502

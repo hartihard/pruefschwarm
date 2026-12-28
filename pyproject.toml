@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pruefschwarm"
+version = "0.1.0"
+description = "Small deterministic checks for AI-written code, run in parallel, without any LLM"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+pruefschwarm = "pruefschwarm.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pruefschwarm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
