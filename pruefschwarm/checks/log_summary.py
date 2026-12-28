@@ -27,6 +27,9 @@ _WARNINGS = {"WARNING", "WARN"}
 _SECRET_NAME = r"[\w-]*(?:password|passwd|secret|token|api[_-]?key|authorization|cookie)[\w-]*"
 # The order matters: secrets first, single numbers last.
 _REPLACEMENTS = (
+    (re.compile(r"(://[^\s/:@]*:)[^\s/]+@"), r"\1<secret>@"),
+    # These headers may hold several values, so the rest of the line goes.
+    (re.compile(r"(?i)(\b(?:proxy-)?authorization|\b(?:set-)?cookie)([\"']?\s*[:=]).*"), r"\1\2 <secret>"),
     (re.compile(r"(?i)\b(?:bearer|basic)\s+\S+"), "<secret>"),
     (re.compile(rf"(?i)({_SECRET_NAME}[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\s,;}}]+)"), r"\1<secret>"),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "<mail>"),

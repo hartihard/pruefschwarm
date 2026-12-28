@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from .checks.syntax import SUFFIXES as SYNTAX_SUFFIXES
@@ -39,29 +40,55 @@ def project_files(root: Path) -> Iterator[Path]:
 
 
 def _git(root: Path, *args: str) -> str:
-    # Without these settings a repository could start its own programs through git.
+    """Only for commands that never convert file contents, because that can start programs."""
     command = ["git", "-C", str(root), "-c", "core.fsmonitor=false", *args]
-    done = subprocess.run(command, capture_output=True, text=True, errors="surrogateescape",
+    # Without lazy fetching a repository cannot make git contact a server of its choice.
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_OPTIONAL_LOCKS": "0"}
+    done = subprocess.run(command, env=env, capture_output=True, text=True, errors="surrogateescape",
                           timeout=GIT_TIMEOUT)
     if done.returncode:
         raise ValueError(f"git: {done.stderr.strip()}")
     return done.stdout
 
 
-def changed_files(root: Path, base: str) -> set[Path]:
-    """Files that differ from the git revision, including new ones git does not track yet."""
-    commit = _git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{base}^{{commit}}").strip()
-    changed = _git(root, "diff", "--name-only", "--relative", "--no-ext-diff", "--no-textconv", "-z", commit, "--")
-    new = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
-    return {Path(name) for name in (changed + new).split("\0") if name}
+def _blob_id(path: Path, algorithm: str) -> str:
+    """The id git gives to these exact bytes."""
+    content = path.read_bytes()
+    return hashlib.new(algorithm, b"blob %d\0" % len(content) + content).hexdigest()
+
+
+def changed_since(root: Path, base: str) -> Callable[[Path], bool]:
+    """Return a function that tells whether a file differs from the git revision or is new.
+
+    `git diff` would run filter programs from the repository's own config, so the files are
+    compared here. Files that git converts, for example line endings, may count as changed.
+    """
+    try:
+        commit = _git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").strip()
+    except ValueError as exc:
+        raise ValueError(f"unknown revision {base!r} ({exc})") from exc
+    old = {}
+    for entry in _git(root, "ls-tree", "-r", "-z", commit).split("\0"):
+        if entry:
+            info, name = entry.split("\t", 1)
+            old[Path(name)] = info.split()[2]
+    listed = _git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")
+    ignored = {Path(name) for name in listed.split("\0") if name}
+    algorithm = "sha256" if len(commit) == 64 else "sha1"
+
+    def is_changed(path: Path) -> bool:
+        if path in old:
+            return _blob_id(root / path, algorithm) != old[path]
+        return path not in ignored
+    return is_changed
 
 
 def jobs_for(root: Path, base: str | None = None) -> list[Job]:
-    changed = None if base is None else changed_files(root, base)
+    is_changed = (lambda path: True) if base is None else changed_since(root, base)
     jobs = []
     for path in project_files(root):
         check = check_for(path)
         # HTML pages always count: a deleted file breaks links in pages nobody touched.
-        if check and (changed is None or path in changed or check == "html"):
+        if check and (check == "html" or is_changed(path)):
             jobs.append(Job(check, str(path)))
     return jobs

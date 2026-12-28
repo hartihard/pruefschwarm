@@ -105,10 +105,12 @@ def test_cut_off_traceback_is_not_lost(check):
 
 
 def test_secrets_are_masked(check):
-    log = ('ERROR a@example.org password=Hidden1 token: abc123\nERROR Authorization: Bearer eyJhb.J9\n'
-           'ERROR key sk-ABCDEFGHIJKLMNOPQRST1\nERROR {"api_key": "short1"}\n')
+    log = ('ERROR a@example.org password=HiddenA token: abcxyz\nERROR Authorization: Bearer eyJhb.J9\n'
+           'ERROR db postgres://shop:HiddenB@db/shop\nERROR Cookie: a=HiddenC; b=HiddenD\n'
+           'ERROR Authorization: Digest user="x", response="HiddenE"\n'
+           'ERROR key sk-ABCDEFGHIJKLMNOPQRST1\nERROR {"api_key": "shorty"}\n')
     text = str(check("log_summary", "a.log", log).findings)
-    for secret in ("a@example.org", "Hidden1", "abc123", "eyJhb", "ABCDEFG", "short1"):
+    for secret in ("a@example.org", "HiddenA", "HiddenB", "HiddenC", "HiddenD", "HiddenE", "abcxyz", "eyJhb", "ABCDEFG", "shorty"):
         assert secret not in text
 
 

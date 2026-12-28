@@ -39,7 +39,9 @@ def test_local_urls_are_allowed(url):
 
 @pytest.mark.parametrize("url", [
     "http://10.example.com/", "http://127.example.com/", "https://example.com/", "http://8.8.8.8/",
-    "http://169.254.169.254/latest/", "http://0.0.0.0/", "http://localhost@example.com/", "file:///etc/passwd", "",
+    "http://169.254.169.254/latest/", "http://[::ffff:169.254.169.254]/", "http://[::ffff:8.8.8.8]/",
+    "http://[fd00:ec2::254]/", "http://[::1%25x]/", "http://[::1%2eexample.com]/", "http://127.0.0.1%2eexample.com/",
+    "http://127.0.0.1\\@example.com/", "http://127.0.0.1\n.example.com/", "http://0.0.0.0/", "http://localhost@example.com/", "file:///etc/passwd", "",
 ])
 def test_other_urls_are_blocked(url):
     with pytest.raises(Blocked):

@@ -81,3 +81,25 @@ def test_base_finds_links_to_deleted_files(repo, capsys):
 def test_invalid_base_is_reported(repo, base):
     assert main(["check", str(repo), f"--base={base}"]) == 2
     assert not (repo / "trace").exists()
+
+
+def test_base_never_starts_programs_from_the_git_config(repo, tmp_path_factory, capsys):
+    trace = tmp_path_factory.mktemp("outside") / "trace"
+    (repo / ".gitattributes").write_text("*.py filter=evil\n")
+    git(repo, "config", "filter.evil.clean", f"touch '{trace}'; cat")
+    git(repo, "config", "core.fsmonitor", f"touch '{trace}'; false")
+    (repo / "old.py").write_text("x = 1\n")
+    assert targets(capsys, "check", repo, "--base", "HEAD")[1]["old.py"] == "PASS"
+    assert not trace.exists()
+
+
+def test_base_leaves_out_ignored_files_and_works_in_a_subfolder(repo, capsys):
+    (repo / "sub").mkdir()
+    (repo / "sub" / "same.py").write_text("x = 1\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "sub")
+    (repo / ".gitignore").write_text("ignored.py\n")
+    (repo / "sub" / "ignored.py").write_text("")
+    (repo / "sub" / "staged.py").write_text("")
+    git(repo, "add", ".")
+    assert targets(capsys, "check", repo / "sub", "--base", "HEAD") == (0, {"staged.py": "PASS"})
