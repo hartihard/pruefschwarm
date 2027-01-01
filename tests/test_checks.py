@@ -209,3 +209,11 @@ def test_missing_file_fails(check, name, target):
 def test_every_file_check_uses_the_guard(check, name):
     result = check(name, "/etc/hostname", sha256="0")
     assert result.status == "ERROR" and "Blocked" in result.findings[0]
+
+
+def test_pytest_that_cannot_start_is_an_error_and_not_a_failed_test(check):
+    check("syntax", "test_x.py", "def test_good(): pass\n")
+    check("syntax", "pytest.py", "import missing_package\n")  # shadows the real pytest and crashes on start
+    result = check("pytest", "test_x.py")
+    assert result.status == "ERROR"
+    assert "pytest could not start" in result.findings[0] and "missing_package" in result.findings[0]

@@ -25,6 +25,9 @@ def check_pytest(job: Job, guard: Guard) -> Outcome:
     output = (done.stdout + done.stderr)[-MAX_OUTPUT_CHARS:]
     if done.returncode == NO_TESTS_COLLECTED:
         raise RuntimeError("no tests found")
+    if done.returncode == TESTS_FAILED and not done.stdout.strip():
+        # Python itself also ends with code 1, for example when pytest or one of its packages is missing.
+        raise RuntimeError(f"pytest could not start: {done.stderr.strip()[-300:]}")
     if done.returncode not in (0, TESTS_FAILED):
         raise RuntimeError(f"pytest stopped with exit code {done.returncode}: {output.strip()[-300:]}")
     return verdict(["tests failed"] if done.returncode else [], output=output)
